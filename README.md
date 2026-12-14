@@ -177,7 +177,21 @@ The current research priorities are identifying the European pre-facelift BL/BP 
 
 ## Licence
 
-A licence for original project code has not yet been selected. Third-party components retain their respective licences.
+The original source code of SubaROM is licensed under the GNU Affero
+General Public License v3.0 (AGPL-3.0-only).
+
+You are free to use, modify, and redistribute this software, including
+for commercial purposes, provided that you comply with the licence terms.
+Distributed derivative works must remain under the same licence, and
+modified versions made available through a network must offer their
+corresponding source code to interacting users.
+
+Third-party components retain their respective licences.
+
+Proprietary firmware, original navigation software, and copyrighted
+map data are not covered by this licence.
+
+See the [LICENSE](LICENSE) file for the full licence text.
 
 ## Disclaimer
 
