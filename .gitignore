@@ -1,0 +1,29 @@
+# Local research data, disc images, and proprietary firmware/maps (never commit)
+data/
+*.iso
+*.img
+*.dmg
+*.cdr
+*.mdf
+*.mds
+*.nrg
+*.kwi
+*.KWI
+*.idx
+*.IDX
+*.osm
+*.osm.gz
+*.pbf
+
+# OS metadata
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+Thumbs.db
+Desktop.ini
+
+# Build artifacts
+*.exe
+

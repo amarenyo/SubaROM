@@ -14,7 +14,18 @@ The project aims to document the original platform, develop tools for analysing 
 
 Rather than replacing the navigation system with an aftermarket head unit, SubaROM focuses on preserving and reusing the original navigation computer, display and input devices wherever possible.
 
-**Current status:** Preliminary research. Custom code execution, hardware emulation and modified navigation data have not yet been demonstrated on the target device.
+**Current status:** Phase 0 disc preservation, Phase 1 static analysis of `LOADING.KWI` and the KIWI map/routing/address databases, and a Phase 2 host-side **OSM → KIWI converter & 2005-vs-OSM comparator (`osm2kiwi`, `compare`)** are implemented and verified against synthetic unit fixtures (`19/19` + `5/5` PASS), `data/SubaROM/subaru-navi.iso`, and a live OpenStreetMap Zürich HB build (`250` shared street names, `98.0%` OSM match against the 2005 DVD); see [Phase 0 disc preservation](docs/phase0-disc-preservation.md), [Phase 1 `LOADING.KWI` analysis](docs/phase1-loading-kwi.md), [Phase 1 `MIUT` & memory map](docs/phase1-memory-map-and-miut.md), [Phase 1 graphics & validation](docs/phase1-graphics-and-validation.md), [Phase 1 DVD validation checks](docs/phase1-dvd-validation.md), [Phase 1 KIWI map data](docs/phase1-kiwi-map-data.md), [Phase 1 KIWI routing graph](docs/phase1-kiwi-routing.md), [Phase 1 KIWI address index](docs/phase1-kiwi-address-index.md), [Phase 2 OSM → KIWI converter](docs/phase2-osm-to-kiwi.md), [tools/kwi-inspect](tools/kwi-inspect/), and [tools/kiwi-inspect](tools/kiwi-inspect/). Custom code execution, hardware emulation and burnt DVD verification on the target device have not yet been performed.
+
+## Verified Findings Summary
+
+| Area | Verified Result | Reference |
+| --- | --- | --- |
+| Original Media & `LOADING.KWI` | `8,378,548,224` B UDF 1.02 image (`464210-4771`); 32-bit MIPSEL firmware with `MIUT` modules (`ATAPI`/`CDFILE`), `400×240` RLE splash screens (`GraphicDB`), and `sum32BE` checksums only in `LOADING.KWI` `Program Block` | [phase0-disc-preservation.md](docs/phase0-disc-preservation.md), [phase1-loading-kwi.md](docs/phase1-loading-kwi.md), [phase1-memory-map-and-miut.md](docs/phase1-memory-map-and-miut.md), [phase1-graphics-and-validation.md](docs/phase1-graphics-and-validation.md) |
+| DVD Validation (`KN24_fw.bin`) | No full-file checksum/signature over `ALLDATA.KWI`; firmware checks Sector 0 (`2,048` B) header metadata, `VERSION.TXT`, root `.KWI` file presence, and `AFEU:` spec prefix | [phase1-dvd-validation.md](docs/phase1-dvd-validation.md) |
+| Map Geometry (`ALLDATA.KWI`) | PDMF parcels on `1/48° × 1/32°` Level 0 mesh (`X,Y ∈ [0..4096]`): Frame 0 (`RDF` roads + `Meta14` `GlobalLinkID`), Frame 1 (`BDF` lakes/rivers/forests/parks/railways), Frame 2 (`NDF` strings/shields); bit-exact round-trip encoder + intra-sector Level 0 directory transition discovery (`0x0E22+0x5A4`) | [phase1-kiwi-map-data.md](docs/phase1-kiwi-map-data.md) |
+| Routing Graph (`STDKIR.KWI`) | RPMF blocks (`15,048` entries, 4 levels) with `SF0` nodes, `SF1` edges + `ProhibTurns`, `SF2` `AllDataLinkID` / `DirFlags` one-ways / `LengthMeters`, `SF7` 24-bit tile coords; bit-exact round-trip + cross-block Dijkstra routing | [phase1-kiwi-routing.md](docs/phase1-kiwi-routing.md) |
+| Address Index (`IDX/SADSR107.IDX`) | Dynamic `DFSR` pointer tree (`CITY P4` `8,004` records → `SC P2/P4` `2,439` streets in Zürich → `ADDRESS RANGE P4` house numbers, `ZIPN`, and `32`-bit `LinkID`); bit-exact round-trip + offline geocoder + end-to-end address navigation | [phase1-kiwi-address-index.md](docs/phase1-kiwi-address-index.md) |
+| Live OSM → KIWI (`osm2kiwi` & `compare`) | Pure-Go `.osm`/`.osm.gz`/`.osm.pbf` compiler (`ALLDATA` + `STDKIR` + `SADSR`) + non-destructive Level 0 patcher; live Zürich HB extract (`95,850` nodes, `16,168` ways) compiled to `120,224` B `L0_2274_273.bin` and re-exported with `250` common streets (`98.0%` OSM / `79.4%` 2005 overlap) | [phase2-osm-to-kiwi.md](docs/phase2-osm-to-kiwi.md) |
 
 ## Target platform
 
@@ -26,14 +37,15 @@ Rather than replacing the navigation system with an aftermarket head unit, SubaR
 | Model year | 2006 |
 | Market | Europe / Switzerland |
 | Navigation system | Factory DVD-based navigation |
-| Original map edition | Presumed 2005; verification pending |
+| Original map edition | `2004 ver.1` (Volume ID `464210-4771`, mastered `2004-12-15`, KIWI `AFEU/AGEU 2.47`) |
 | Latest compatible map edition | Reportedly 2012, according to Subaru; exact release and part number pending verification |
-| Navigation unit manufacturer and model | Unknown |
-| Processor architecture | Unknown |
-| RAM and storage | Unknown |
-| Operating system | Unknown |
-| Optical drive interface | Unknown |
-| Firmware update and recovery mechanisms | Unknown |
+| Navigation unit manufacturer and model | `DENSO` (`LOADING.KWI` targets `KN24` and `KN26`, revision `0910`; exact unit part number pending verification) |
+| Processor architecture | `32-bit little-endian MIPS (MIPSEL)` (observed in `LOADING.KWI`; exact SoC model pending) |
+| RAM and storage | Unknown (flash image uses `32` blocks totaling `21,856,256` bytes mapped from `0x00150000`) |
+| Operating system | Custom DENSO `MIUT`-module embedded OS (under analysis; no commercial RTOS branding observed) |
+| Optical drive interface | `ATAPI` (`MIUT` modules `ATAPI`/`CDFILE`, taskfile table at `0xAB000000`, strings `KENWOOD`/`FJ-TEN`/`MATSHITA`/`DVS-1000`/`DVS-2000`) |
+| Display (observed in splash screens) | `400 × 240`, `8`-bit indexed RGB palette (`GraphicDB` RLE splash images) |
+| Firmware update and recovery mechanisms | `LOADING.KWI` flash update container with `sum32BE` checksums in `Program Block` (`0x800`–`0x1400`); recovery mechanisms unknown |
 
 Compatibility with other Legacy and Outback models is not assumed. Regional hardware and firmware differences will be documented where identified.
 
@@ -53,24 +65,24 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 
 - [ ] Record the navigation computer, display and DVD part numbers.
 - [ ] Document installed firmware and map versions.
-- [ ] Create a complete image of the original navigation DVD.
-- [ ] Verify and record SHA-256 checksums of the disc image.
+- [x] Create a complete image of the original navigation DVD.
+- [x] Verify and record SHA-256 checksums of the disc image.
 - [ ] Identify and obtain a legitimate copy of the latest compatible map edition.
 - [ ] Collect relevant service manuals, technical service bulletins and hardware documentation.
 
 ### Phase 1: Hardware and firmware analysis
 
-- [ ] Document the DVD filesystem, directory structure and file types.
-- [ ] Distinguish executable firmware from maps, resources and other data.
-- [ ] Determine whether KWI/KIWI formats are used and identify their variants.
-- [ ] Identify processor architecture, executable formats and operating system.
+- [x] Document the DVD filesystem, directory structure and file types.
+- [x] Distinguish executable firmware from maps, resources and other data.
+- [x] Determine whether KWI/KIWI formats are used and identify their variants.
+- [ ] Identify processor architecture, executable formats and operating system *(32-bit MIPSEL, KWI containers, and DENSO `MIUT` OS modules verified; exact SoC part number & boot ROM pending)*.
 - [ ] Compare available firmware revisions using binary diffing.
 - [ ] Analyse the boot process, memory layout and update validation mechanisms.
 - [ ] Identify hardware interfaces and recovery options.
 
 ### Phase 2: Development environment
 
-- [ ] Implement read-only analysis and extraction utilities.
+- [x] Implement read-only analysis and extraction utilities.
 - [ ] Investigate compatibility with recordable and rewritable DVD media.
 - [ ] Identify the optical drive communication protocol.
 - [ ] Evaluate optical drive emulation and alternative development interfaces.
@@ -98,10 +110,10 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 
 ### Phase 5: Navigation data and additional applications
 
-- [ ] Document map geometry, indexing, search and routing data structures.
-- [ ] Prepare an OpenStreetMap extract for a small test region.
-- [ ] Evaluate a compatible map converter or an independent navigation application.
-- [ ] Validate map rendering, address search and route calculation against known test cases.
+- [x] Document map geometry, indexing, search and routing data structures.
+- [x] Prepare an OpenStreetMap extract for a small test region.
+- [x] Evaluate a compatible map converter or an independent navigation application.
+- [x] Validate map rendering, address search and route calculation against known test cases.
 - [ ] Assess the feasibility of additional applications, NES emulation and an embedded Linux port.
 - [ ] Evaluate integration with [OpenStageRGB](https://github.com/amarenyo/OpenStageRGB).
 
