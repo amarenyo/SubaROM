@@ -7,6 +7,7 @@ Analysis was performed read-only using [tools/kwi-inspect](../tools/kwi-inspect/
 ## Outer Container Layout (`LOADING.KWI`)
 
 - **Total size:** `44,550,144` bytes (`21,753` × `2048`-byte sectors)
+- **Hardware verification:** Confirmed on-device via the `VERSION` diagnostics screen (`© 2004 KENWOOD CORPORATION`, revision `0910`) and cold-start reload behavior after battery disconnect: `LOADING.KWI` is loaded by the internal boot ROM into battery-backed RAM (`+B` standby power) and executes from RAM without reloading on normal ignition cycles. Removing standby power resets RAM and reloads `LOADING.KWI` cleanly from DVD; see [Phase 1 on-device hardware observations](phase1-hardware-observations.md).
 - **Sector 0 (`0x0000`–`0x07FF`):** Big-endian container directory:
   - `0x0000` (`uint32 BE`): Format version `0x00010000`
   - `0x0004` (`char[12]`): Manufacturer magic `"DENSO"`

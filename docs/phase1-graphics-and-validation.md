@@ -17,6 +17,7 @@ Both `KN24` and `KN26` embed two identical `153,600`-byte graphic slots (`img0` 
   - `0x83E`–`0x83F`: `uint16 LE` height (`240`)
 - **`0x840`–...:** RLE pixel stream of `(uint8 colorIndex, uint8 runLength)` pairs until `400 × 240 = 96,000` pixels are emitted (terminated by `0xFF 0xFF`).
   - Observed decoded stream size: `99,436` RLE bytes (`96,000` pixels), displaying **"NOW LOADING — Software Loading, Don't turn off Power."**
+  - On-device photo confirmation ([`hw-loading-screen.jpg`](images/hw-loading-screen.jpg)) shows the unit rendering the exact same blue splash artwork and `NOW LOADING` overlay with a green top progress bar right after a battery disconnect; see [Phase 1 on-device hardware observations](phase1-hardware-observations.md).
 
 Reproduce locally into `data/extracted/kwi/`:
 
