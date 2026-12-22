@@ -171,8 +171,10 @@ func OpenAddressIndex(r io.ReaderAt, fileSize int64) (*AddressIndex, error) {
 
 // extractDFSRPointers extracts uint32 BE word offsets paired with "IDX/SADSR" entries inside a DFSR header slice.
 func extractDFSRPointers(hdr []byte) []uint32 {
+	return dfsrPointers(hdr, []byte("IDX/SADSR"))
+}
+func dfsrPointers(hdr, marker []byte) []uint32 {
 	var ptrs []uint32
-	marker := []byte("IDX/SADSR")
 	pos := 6
 	for pos+len(marker) <= len(hdr) {
 		rel := bytes.Index(hdr[pos:], marker)

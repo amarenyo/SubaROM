@@ -20,6 +20,7 @@ type UDFExtent struct {
 
 // UDFEntry describes a file or directory discovered inside the UDF 1.02 image.
 type UDFEntry struct {
+	fileLBA uint32
 	Path    string
 	Name    string
 	IsDir   bool
@@ -350,7 +351,7 @@ func (u *UDFImage) readFileEntry(relPath, name string, isDir bool, lba uint32) (
 	}
 
 	return UDFEntry{
-		Path:    relPath,
+		fileLBA: lba, Path: relPath,
 		Name:    name,
 		IsDir:   isDir,
 		Size:    infoLen,

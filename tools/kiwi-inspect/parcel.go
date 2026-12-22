@@ -56,6 +56,7 @@ type RoadPolyline struct {
 	NodeCount       int
 	NodeSecWords    uint16
 	Meta14          [14]byte
+	OpaqueSubheader bool
 	NameSubWords    uint16
 	PostSubWords    uint16
 	Nodes           []RoadNode
@@ -115,6 +116,8 @@ func (rd RoadPolyline) RoutingMeta() RoadRoutingMeta {
 
 // RoadLayerSlot describes one active road layer in the Frame 0 header.
 type RoadLayerSlot struct {
+	// Opaque records retain their ordinal among decoded roads.
+	Opaque   map[int][]byte
 	Index    int
 	OffWords uint16
 	RecCount uint16
@@ -662,7 +665,7 @@ func ParseRoadFrameFull(frame []byte) (*RoadFrame, error) {
 			continue
 		}
 
-		for r := 0; r < rc && pos+4 <= len(frame); r++ {
+		for r := 0; r < rc && pos+4 <= slotEnd; r++ {
 			w := binary.BigEndian.Uint16(frame[pos : pos+2])
 			var prefix uint16
 			posRec := pos
@@ -670,7 +673,7 @@ func ParseRoadFrameFull(frame []byte) (*RoadFrame, error) {
 				prefix = w
 				posRec += 2
 			}
-			if posRec+4 > len(frame) {
+			if posRec+4 > slotEnd {
 				break
 			}
 			recWords := binary.BigEndian.Uint16(frame[posRec : posRec+2])
@@ -678,7 +681,7 @@ func ParseRoadFrameFull(frame []byte) (*RoadFrame, error) {
 				break
 			}
 			nextPos := posRec + int(recWords)*2
-			if nextPos > len(frame) {
+			if nextPos > slotEnd {
 				break
 			}
 
@@ -686,6 +689,11 @@ func ParseRoadFrameFull(frame []byte) (*RoadFrame, error) {
 			if poly, ok := decodeRoadRecord(s, prefix, recWords, rec); ok {
 				rf.Slots[s].Roads = append(rf.Slots[s].Roads, poly)
 				rf.Roads = append(rf.Roads, poly)
+			} else {
+				if rf.Slots[s].Opaque == nil {
+					rf.Slots[s].Opaque = make(map[int][]byte)
+				}
+				rf.Slots[s].Opaque[r] = append([]byte(nil), frame[pos:nextPos]...)
 			}
 			pos = nextPos
 		}
@@ -777,21 +785,22 @@ func decodeRoadRecord(layerSlot int, prefixMarker, recWords uint16, rec []byte) 
 	}
 
 	return RoadPolyline{
-		LayerSlot:    layerSlot,
-		PrefixMarker: prefixMarker,
-		RecWords:     recWords,
-		Attr:         attr,
-		NodeFlags:    nodeFlags,
-		NodeCount:    nodeCount,
-		NodeSecWords: nodeSecWords,
-		Meta14:       meta14,
-		NameSubWords: nameSubWords,
-		PostSubWords: postSubWords,
-		Nodes:        nodes,
-		ConnTrailer:  connTrailer,
-		NameSub:      nameSub,
-		PostSub:      postSub,
-		Points:       pts,
+		LayerSlot:       layerSlot,
+		PrefixMarker:    prefixMarker,
+		RecWords:        recWords,
+		Attr:            attr,
+		NodeFlags:       nodeFlags,
+		NodeCount:       nodeCount,
+		NodeSecWords:    nodeSecWords,
+		Meta14:          meta14,
+		OpaqueSubheader: subStart < pos,
+		NameSubWords:    nameSubWords,
+		PostSubWords:    postSubWords,
+		Nodes:           nodes,
+		ConnTrailer:     connTrailer,
+		NameSub:         nameSub,
+		PostSub:         postSub,
+		Points:          pts,
 	}, true
 }
 

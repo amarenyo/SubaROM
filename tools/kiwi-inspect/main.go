@@ -20,6 +20,12 @@ func main() {
 
 	cmd := os.Args[1]
 	switch cmd {
+	case "build-dvd-root":
+		if err := dvdCommand(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
 	case "osm2kiwi":
 		runOSM2Kiwi(os.Args[2:])
 		return
@@ -38,6 +44,25 @@ func main() {
 	defer img.Close()
 
 	switch cmd {
+	case "build-test-cd":
+		if err := buildTestCD(img, os.Args[3:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	case "audit-region":
+		if len(os.Args) != 4 {
+			fmt.Fprintln(os.Stderr, "expected ISO and osm2kiwi output directory")
+			os.Exit(2)
+		}
+		if err := auditRegion(img, os.Args[3]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	case "poi":
+		if err := runPOI(img, os.Args[3:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "udf":
 		runUDF(img)
 	case "alldata":
@@ -71,7 +96,9 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: kiwi-inspect <udf|alldata|parcels|index|find|render|roundtrip|kir|route|search|nav|compare|extract> <subaru-navi.iso> [args...]")
+	fmt.Fprintln(os.Stderr, "kiwi-inspect build-test-cd <original.iso> [--verify]")
+	fmt.Fprintln(os.Stderr, "kiwi-inspect build-dvd-root <iso> <patched ALLDATA.KWI> <new-folder-name> [--verify|--plan|--image]")
+	fmt.Fprintln(os.Stderr, "Usage: kiwi-inspect <audit-region|poi|udf|alldata|parcels|index|find|render|roundtrip|kir|route|search|nav|compare|extract> <subaru-navi.iso> [args...]")
 	fmt.Fprintln(os.Stderr, "       kiwi-inspect osm2kiwi <input.osm|input.osm.gz|input.osm.pbf> <outDir> [--city NAME] [--iso subaru-navi.iso] [--route lat1,lon1,lat2,lon2]")
 	fmt.Fprintln(os.Stderr, "       kiwi-inspect patch-alldata <ALLDATA.KWI> <parcel1.bin> [...] [--verify-render outBase]")
 }
@@ -388,6 +415,23 @@ func runExtract(img *UDFImage, args []string) {
 }
 
 func runUDF(img *UDFImage) {
+	fmt.Printf("Partition [%d,%d), image sectors %d\n", img.partStart, img.partStart+img.partLen, img.isoSize/2048)
+	var last int64
+	for _, f := range img.Entries() {
+		for _, x := range f.Extents {
+			last = max(last, (x.ISOOffset+x.Length+2047)/2048)
+			if f.Path == "ALLDATA.KWI" {
+				fmt.Printf("ALLDATA extent sector %d bytes %d\n", x.ISOOffset/2048, x.Length)
+			}
+		}
+	}
+	fmt.Printf("Last data sector %d\n", last-1)
+	for i := int64(16); i < 22; i++ {
+		b, e := img.readSector(uint32(i))
+		if e == nil && !bytes.Equal(b, make([]byte, 2048)) {
+			fmt.Printf("%d %q\n", i, b[1:6])
+		}
+	}
 	entries := img.Entries()
 	fileCount := 0
 	dirCount := 0

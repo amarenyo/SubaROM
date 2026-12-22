@@ -75,7 +75,7 @@ func EncodeRoadFrame(rf *RoadFrame) ([]byte, error) {
 			if len(sl.RawExt) > 0 {
 				active = append(active, sl)
 			}
-		} else if len(sl.Roads) > 0 {
+		} else if len(sl.Roads)+len(sl.Opaque) > 0 {
 			active = append(active, sl)
 		}
 	}
@@ -103,9 +103,22 @@ func EncodeRoadFrame(rf *RoadFrame) ([]byte, error) {
 			out = append(out, sl.RawExt...)
 			recCount = sl.RecCount
 		} else {
-			recCount = uint16(len(sl.Roads))
-			for _, rd := range sl.Roads {
-				recBytes, err := encodeRoadRecord(rd)
+			count := len(sl.Roads) + len(sl.Opaque)
+			if count > 65535 {
+				return nil, fmt.Errorf("too many road records")
+			}
+			recCount = uint16(count)
+			j := 0
+			for i := 0; i < count; i++ {
+				if raw, ok := sl.Opaque[i]; ok {
+					out = append(out, raw...)
+					continue
+				}
+				if j >= len(sl.Roads) {
+					return nil, fmt.Errorf("invalid opaque road ordinal")
+				}
+				recBytes, err := encodeRoadRecord(sl.Roads[j])
+				j++
 				if err != nil {
 					return nil, err
 				}
@@ -142,8 +155,18 @@ func encodeRoadRecord(rd RoadPolyline) ([]byte, error) {
 	}
 
 	nodeSecWords := uint16(len(nodeBytes) / 2)
+	// Some records count additional words beyond the decoded node list.
+	if rd.RecWords != 0 && rd.NodeSecWords > nodeSecWords && int(rd.NodeSecWords)*2 <= len(nodeBytes)+len(rd.ConnTrailer) {
+		nodeSecWords = rd.NodeSecWords
+	}
 	nameSubWords := uint16(len(rd.NameSub) / 2)
 	postSubWords := uint16(len(rd.PostSub) / 2)
+	if rd.OpaqueSubheader {
+		if len(rd.PostSub)+len(rd.NameSub) > 0 {
+			return nil, fmt.Errorf("unsupported road subheader edit")
+		}
+		nameSubWords, postSubWords = rd.NameSubWords, rd.PostSubWords
+	}
 
 	bodyLen := 0x18 + len(nodeBytes) + len(rd.ConnTrailer) + len(rd.NameSub) + len(rd.PostSub)
 	recWords := uint16((2 + bodyLen) / 2)

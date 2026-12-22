@@ -58,6 +58,19 @@ func main() {
 			jsonOut = os.Args[3]
 		}
 		runMIUT(kwi, data, jsonOut)
+	case "disc-trace":
+		if err := traceDisc(kwi, data, os.Args[3:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+	case "optical":
+		for _, p := range kwi.Platforms {
+			fw := data[p.FwOffset : p.FwOffset+p.FwSize]
+			if err := inspectOptical(p.Name, fw); err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+		}
 	case "progblock":
 		runProgBlock(kwi, data)
 	default:
@@ -67,7 +80,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|progblock> <LOADING.KWI> [outArg]")
+	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|disc-trace|optical|progblock> <LOADING.KWI> [outArg]")
 }
 
 func printInfo(kwi *KWIFile) {
