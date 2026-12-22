@@ -82,6 +82,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "patch-test2":
+		if len(os.Args) != 5 {
+			fmt.Fprintln(os.Stderr, "usage: kwi-inspect patch-test2 <orig LOADING.KWI> <payload.bin> <out LOADING.KWI>")
+			os.Exit(2)
+		}
+		if err := runPatchTest2(data, os.Args[3], os.Args[4]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	default:
 		printUsage()
 		os.Exit(2)
@@ -89,7 +98,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|disc-trace|optical|progblock|patch-test1> <LOADING.KWI> [outArg]")
+	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|disc-trace|optical|progblock|patch-test1|patch-test2> <LOADING.KWI> [outArg...]")
 }
 
 func printInfo(kwi *KWIFile) {

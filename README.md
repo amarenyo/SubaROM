@@ -14,7 +14,7 @@ The project aims to document the original platform, develop tools for analysing 
 
 Rather than replacing the navigation system with an aftermarket head unit, SubaROM focuses on preserving and reusing the original navigation computer, display and input devices wherever possible.
 
-**Current status:** Phase 0 disc preservation, Phase 1 static & on-device analysis (`© 2004 KENWOOD CORPORATION` `0910`, RAM-resident `LOADING.KWI`, KIWI map/routing/address/POI/RDS-TMC databases), Phase 2 host-side **OSM → KIWI converter, `ALLDATA.KWI` Level 0 patcher & 2005-vs-OSM comparator (`osm2kiwi`, `compare`, `extract`, `patch-alldata`)**, and **Phase 3 first patched `LOADING.KWI` boot on a 4.7 GB single-layer DVD-R (`kwi-inspect patch-test1`, `kiwi-inspect build-test-dvdr`)** are implemented and verified. On-device cold boot of the `3,341,895,680`-byte Test 1 DVD-R displayed `© 2004 SUBAROM CUSTOM CODE` on the `VERSION` screen, confirming no hidden check blocked the patched payload regions once `Program Block` `sum32BE` checksums were updated; see [Phase 3 custom code & hardware survey](docs/phase3-custom-code-and-hardware.md), [Phase 0 disc preservation](docs/phase0-disc-preservation.md), [Phase 1 `LOADING.KWI` analysis](docs/phase1-loading-kwi.md), [Phase 1 hardware observations](docs/phase1-hardware-observations.md), [Phase 1 `MIUT` & memory map](docs/phase1-memory-map-and-miut.md), [Phase 1 graphics & validation](docs/phase1-graphics-and-validation.md), [Phase 1 DVD validation checks](docs/phase1-dvd-validation.md), [Phase 1 KIWI map data](docs/phase1-kiwi-map-data.md), [Phase 1 KIWI routing graph](docs/phase1-kiwi-routing.md), [Phase 1 KIWI address index](docs/phase1-kiwi-address-index.md), [Phase 2 OSM → KIWI converter](docs/phase2-osm-to-kiwi.md), [tools/kwi-inspect](tools/kwi-inspect/), and [tools/kiwi-inspect](tools/kiwi-inspect/). The owner also [confirmed a successful DVD+R DL read](docs/phase1-optical-cd.md#vehicle-test-record) using the unchanged original ISO. Modified maps remain untested on the unit.
+**Current status:** Phase 0 disc preservation & hardware identification (`FVZ201ELF2/ERF2`), Phase 1 static & on-device analysis (`© 2004 KENWOOD CORPORATION` `0910`, RAM-resident `LOADING.KWI`, KIWI map/routing/address/POI/RDS-TMC databases), Phase 2 host-side **OSM → KIWI converter, `ALLDATA.KWI` Level 0 patcher & 2005-vs-OSM comparator (`osm2kiwi`, `compare`, `extract`, `patch-alldata`)**, and **Phase 3 live freestanding MIPSEL C execution on hardware (`kwi-inspect patch-test2`, Zig `0.17.1`, `kiwi-inspect build-test-dvdr`)** are implemented and verified. On-device boot of Test 2 (`subarom-test2-dvdr.iso`, `3,341,895,680` B) executed custom C from `KSEG0 0x80400000` (`b=03`), displaying **`DOOM`** on `VERSION` and `PARTS INFORMATION`, rendering a live 450-frame VRAM playground via PIN `666666` (~45 FPS, proving native **8-bit indexed CLUT scanout** at `0xA3100000`), and reloading fresh from DVD after PIN `999999` + ignition cycle **without disconnecting the battery**; see [Phase 3 custom code & hardware survey](docs/phase3-custom-code-and-hardware.md), [Phase 0 disc preservation](docs/phase0-disc-preservation.md), [Phase 1 `LOADING.KWI` analysis](docs/phase1-loading-kwi.md), [Phase 1 hardware observations](docs/phase1-hardware-observations.md), [Phase 1 `MIUT` & memory map](docs/phase1-memory-map-and-miut.md), [Phase 1 graphics & validation](docs/phase1-graphics-and-validation.md), [Phase 1 DVD validation checks](docs/phase1-dvd-validation.md), [Phase 1 KIWI map data](docs/phase1-kiwi-map-data.md), [Phase 1 KIWI routing graph](docs/phase1-kiwi-routing.md), [Phase 1 KIWI address index](docs/phase1-kiwi-address-index.md), [Phase 2 OSM → KIWI converter](docs/phase2-osm-to-kiwi.md), [tools/kwi-inspect](tools/kwi-inspect/), and [tools/kiwi-inspect](tools/kiwi-inspect/). The owner also [confirmed a successful DVD+R DL read](docs/phase1-optical-cd.md#vehicle-test-record) using the unchanged original ISO. Modified maps remain untested on the unit.
 
 See [DVD mastering and regional integration](docs/phase2-dvd-mastering.md) for the verified DVD tree, optional UDF image, regional audit and POI name search.
 
@@ -33,7 +33,7 @@ The [disc rejection trace](docs/phase1-disc-trace.md) links German messages to f
 | Routing Graph (`STDKIR.KWI`) | RPMF blocks (`15,048` entries, 4 levels) with `SF0` nodes, `SF1` edges + `ProhibTurns`, `SF2` `AllDataLinkID` / `RoadClass` speed weighting (`0x0C00`–`0x0800`) / `DirFlags` one-ways / `LengthMeters`, `SF7` 24-bit tile coords; bit-exact round-trip + cross-block Dijkstra routing | [phase1-kiwi-routing.md](docs/phase1-kiwi-routing.md) |
 | Address Index (`IDX/SADSR107.IDX`) | Dynamic `DFSR` pointer tree (`CITY P4` `8,004` records → `SC P2/P4` `2,439` streets in Zürich → `ADDRESS RANGE P4` house numbers, `ZIPN`, and `32`-bit `LinkID`); bit-exact round-trip + offline geocoder + end-to-end address navigation | [phase1-kiwi-address-index.md](docs/phase1-kiwi-address-index.md) |
 | Live OSM → KIWI (`osm2kiwi`, `compare`, `patch-alldata`) | Pure-Go `.osm`/`.osm.gz`/`.osm.pbf` compiler (`ALLDATA` + `STDKIR` + `SADSR`) + safe `extract`/`patch-alldata` (`2.74 GB` copy verified); live Zürich HB extract (`95,850` nodes, `16,168` ways) compiled to `120,224` B `L0_2274_273.bin` with `250` common streets (`98.0%` OSM / `79.4%` 2005 overlap) | [phase2-osm-to-kiwi.md](docs/phase2-osm-to-kiwi.md) |
-| Custom `LOADING.KWI` Boot & Hardware Survey | Patched `LOADING.KWI` booted from 4.7 GB single-layer DVD-R (`© 2004 SUBAROM CUSTOM CODE`, `sum32BE` accepted on hardware via `patch-test1` + `build-test-dvdr`); no direct `ATAPI` caller invokes `0xAD`; `GiOS` VRAM (`0xA3000000..0xA33FFFFF`), `0xAF0F0000` regs, 4 RGB565-layout CLUTs (`0xAF0F8000..0xAF0F9800`), `EVTIMER` 5 ms tick, `SwM` `/dev/tab2/C` | [phase3-custom-code-and-hardware.md](docs/phase3-custom-code-and-hardware.md) |
+| Custom `LOADING.KWI` Boot & Live C Execution | Test 1 (`patch-test1`) booted custom text; **Test 2 (`patch-test2`, Zig `0.17.1` MIPSEL C in `b=03` `KSEG0 0x80400000`)** ran live on hardware (`VERSION` & `PARTS INFORMATION` = `DOOM`), rendered 450 frames to `0xA3100000` (proving **8-bit indexed CLUT scanout**, `416` B/line, ~45 FPS), and reloaded fresh from DVD via PIN `999999` + ignition cycle without battery pull. Service diag PIN `014220` & `IC106` `PIOE14` `300 ms` watchdog verified | [phase3-custom-code-and-hardware.md](docs/phase3-custom-code-and-hardware.md) |
 
 ## Target platform
 
@@ -47,13 +47,13 @@ The [disc rejection trace](docs/phase1-disc-trace.md) links German messages to f
 | Navigation system | Factory DVD-based navigation |
 | Original map edition | `2004 ver.1` (Volume ID `464210-4771`, mastered `2004-12-15`, KIWI `AFEU/AGEU 2.47`) |
 | Latest compatible map edition | Reportedly 2012, according to Subaru; exact release and part number pending verification |
-| Navigation unit manufacturer and model | **`Kenwood Corporation`** (`© 2004 KENWOOD CORPORATION`, revision `0910`; `LOADING.KWI` targets `KN24` and `KN26` using DENSO/KIWI databases; exact unit part number pending verification) |
-| Processor architecture | `32-bit little-endian MIPS (MIPSEL)` (observed in `LOADING.KWI`; exact SoC model pending) |
-| RAM and storage | Battery-backed volatile RAM (`LOADING.KWI` `21,856,256`-byte payload mapped from `0x00150000` is loaded from DVD on cold start after battery disconnect and kept in RAM across normal ignition cycles) |
-| Operating system | Custom DENSO `MIUT`-module embedded OS (runs continuously in RAM even with DVD ejected; no commercial RTOS branding observed) |
-| Optical drive interface | `ATAPI` (`MIUT` modules `ATAPI`/`CDFILE`, taskfile table at `0xAB000000`, strings `KENWOOD`/`FJ-TEN`/`MATSHITA`/`DVS-1000`/`DVS-2000`) |
-| Display (observed on unit & splash screens) | `400 × 240`, `8`-bit indexed RGB palette (`GraphicDB` RLE splash images; blue loading screen & selectable blue/red UI themes verified on hardware) |
-| Firmware update and recovery mechanisms | Boot ROM reloads `LOADING.KWI` from DVD after battery disconnect (`sum32BE` checksums in `Program Block` `0x800`–`0x1400`), providing battery-pull recovery against volatile RAM-only firmware experiments; internal non-volatile boot ROM / EEPROM behavior pending analysis |
+| Navigation unit manufacturer and model | **`Kenwood FVZ201ELF2 / FVZ201ERF2`** (Subaru `86271AG010` LHD / `86271AG030` RHD, Navi board `W02-3398-15`, `© 2004 KENWOOD CORPORATION` rev. `0910`; `LOADING.KWI` targets `KN24` and `KN26`) |
+| Processor architecture | `32-bit little-endian MIPS (MIPSEL)` (`IC701` `CORE1` SoC, `12.080964 MHz` `X701`, MIPS2 kernel mode `CP0.Status.KSU == 0`) |
+| RAM and storage | **`64 MB` SDRAM** (`4 × HY57V281620HCI`, 64-bit bus, battery-backed self-refresh via `IC106` `SDCKE`), **`512 KB` battery-backed SRAM** (`M5M5V416BTP70H` + `BAT101`), **`2 MB` NOR Flash Boot-ROM** (`MBM29LV160BE-90`) |
+| Operating system | Custom DENSO `MIUT`-module embedded OS (runs continuously in RAM even with DVD ejected; `IC106` `MB89935B` monitors `PIOE14` `300 ms` watchdog) |
+| Optical drive interface | `DVS-3030` (`X92-4750-00`), `ATAPI` (`MIUT` modules `ATAPI`/`CDFILE`, taskfile table at `0xAB000000`) |
+| Display (observed on unit & splash screens) | `400 × 240`, **`8`-bit indexed CLUT** (`416` B/line scanout at `0xA3100000`, `CXA2106R` RGB encoder, `DISP-TX/RX` serial buttons/touch) |
+| Firmware update and recovery mechanisms | Boot ROM reloads `LOADING.KWI` from DVD after battery disconnect or `0x80016800` clear + ignition cycle (PIN `999999` verified on Test 2), plus front pinhole `RESET` switch (`S2`) |
 
 Compatibility with other Legacy and Outback models is not assumed. Regional hardware and firmware differences will be documented where identified.
 
@@ -71,12 +71,12 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 
 ### Phase 0: Identification and preservation
 
-- [ ] Record the navigation computer, display and DVD part numbers.
+- [x] Record the navigation computer, display and DVD part numbers *(`FVZ201ELF2`/`ERF2`, `86271AG010`/`030`, board `W02-3398-15`, drive `DVS-3030` `X92-4750-00`)*.
 - [x] Document installed firmware and map versions *(revision `0910`, `© 2004 KENWOOD CORPORATION`, map `2004 ver.1`)*.
 - [x] Create a complete image of the original navigation DVD.
 - [x] Verify and record SHA-256 checksums of the disc image.
 - [ ] Identify and obtain a legitimate copy of the latest compatible map edition.
-- [ ] Collect relevant service manuals, technical service bulletins and hardware documentation.
+- [x] Collect relevant service manuals, technical service bulletins and hardware documentation *(Kenwood `B53-0081-00` referenced locally; not committed)*.
 
 ### Phase 1: Hardware and firmware analysis
 
@@ -95,13 +95,13 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 - [ ] Identify the optical drive communication protocol.
 - [ ] Evaluate optical drive emulation and alternative development interfaces.
 - [ ] Assess the feasibility of processor or system emulation on a host computer.
-- [ ] Establish a reproducible cross-compilation and testing workflow.
-- [ ] Validate an appropriate recovery procedure before testing modified software on hardware.
+- [x] Establish a reproducible cross-compilation and testing workflow *(Zig `0.17.1` freestanding 32-bit MIPSEL C → `kwi-inspect patch-test2` → `kiwi-inspect build-test-dvdr`)*.
+- [x] Validate an appropriate recovery procedure before testing modified software on hardware *(battery disconnect & PIN `999999` + ignition cycle reload from DVD verified on Test 2)*.
 
 ### Phase 3: Custom code execution
 
-- [ ] Establish a minimal, reproducible custom code execution proof of concept *(patched `LOADING.KWI` text boot verified via `kwi-inspect patch-test1` + `kiwi-inspect build-test-dvdr`; live MIPSEL hook at `fw+0x0D346FC` pending)*.
-- [x] Display text or a test image on the original screen *(`© 2004 SUBAROM CUSTOM CODE` displayed on live `VERSION` screen from patched `LOADING.KWI`)*.
+- [x] Establish a minimal, reproducible custom code execution proof of concept *(Test 2 Zig-compiled C payload in `b=03` `KSEG0 0x80400000` displayed `DOOM` on `VERSION`/`PARTS INFORMATION` and ran a 450-frame VRAM playground via PIN `666666`)*.
+- [x] Display text or a test image on the original screen *(`© 2004 SUBAROM TEST 2 DOOM`, `DOOM` version string, and live C-rendered 8-bit CLUT framebuffer on `0xA3100000`)*.
 - [ ] Investigate touchscreen and physical input interfaces.
 - [ ] Establish access to graphics, memory, timing and file I/O.
 - [ ] Investigate audio output where supported.
