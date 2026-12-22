@@ -49,6 +49,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "build-test-dvdr":
+		if len(os.Args) != 5 {
+			fmt.Fprintln(os.Stderr, "usage: kiwi-inspect build-test-dvdr <original.iso> <patched LOADING.KWI> <out.iso>")
+			os.Exit(2)
+		}
+		if err := buildTestDVDR(img, os.Args[2], os.Args[3], os.Args[4]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	case "audit-region":
 		if len(os.Args) != 4 {
 			fmt.Fprintln(os.Stderr, "expected ISO and osm2kiwi output directory")
@@ -97,6 +106,7 @@ func main() {
 
 func printUsage() {
 	fmt.Fprintln(os.Stderr, "kiwi-inspect build-test-cd <original.iso> [--verify]")
+	fmt.Fprintln(os.Stderr, "kiwi-inspect build-test-dvdr <original.iso> <patched LOADING.KWI> <out.iso>")
 	fmt.Fprintln(os.Stderr, "kiwi-inspect build-dvd-root <iso> <patched ALLDATA.KWI> <new-folder-name> [--verify|--plan|--image]")
 	fmt.Fprintln(os.Stderr, "Usage: kiwi-inspect <audit-region|poi|udf|alldata|parcels|index|find|render|roundtrip|kir|route|search|nav|compare|extract> <subaru-navi.iso> [args...]")
 	fmt.Fprintln(os.Stderr, "       kiwi-inspect osm2kiwi <input.osm|input.osm.gz|input.osm.pbf> <outDir> [--city NAME] [--iso subaru-navi.iso] [--route lat1,lon1,lat2,lon2]")

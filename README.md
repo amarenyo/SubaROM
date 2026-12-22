@@ -14,7 +14,7 @@ The project aims to document the original platform, develop tools for analysing 
 
 Rather than replacing the navigation system with an aftermarket head unit, SubaROM focuses on preserving and reusing the original navigation computer, display and input devices wherever possible.
 
-**Current status:** Phase 0 disc preservation, Phase 1 static & on-device analysis (`© 2004 KENWOOD CORPORATION` `0910`, RAM-resident `LOADING.KWI`, KIWI map/routing/address/POI/RDS-TMC databases), and a Phase 2 host-side **OSM → KIWI converter, `ALLDATA.KWI` Level 0 patcher & 2005-vs-OSM comparator (`osm2kiwi`, `compare`, `extract`, `patch-alldata`)** are implemented and verified against synthetic unit fixtures (`28/28` + `11/11` PASS), `data/SubaROM/subaru-navi.iso`, a live Zürich HB comparison (`250` shared street names, `98.0%` OSM match against the 2005 DVD), and a real `2.74 GB` extracted `ALLDATA.KWI` copy patch; see [Phase 0 disc preservation](docs/phase0-disc-preservation.md), [Phase 1 `LOADING.KWI` analysis](docs/phase1-loading-kwi.md), [Phase 1 hardware observations](docs/phase1-hardware-observations.md), [Phase 1 `MIUT` & memory map](docs/phase1-memory-map-and-miut.md), [Phase 1 graphics & validation](docs/phase1-graphics-and-validation.md), [Phase 1 DVD validation checks](docs/phase1-dvd-validation.md), [Phase 1 KIWI map data](docs/phase1-kiwi-map-data.md), [Phase 1 KIWI routing graph](docs/phase1-kiwi-routing.md), [Phase 1 KIWI address index](docs/phase1-kiwi-address-index.md), [Phase 2 OSM → KIWI converter](docs/phase2-osm-to-kiwi.md), [tools/kwi-inspect](tools/kwi-inspect/), and [tools/kiwi-inspect](tools/kiwi-inspect/). The owner [confirmed a successful DVD+R DL read](docs/phase1-optical-cd.md#vehicle-test-record) using the unchanged original ISO. Modified maps and custom code remain untested on the unit.
+**Current status:** Phase 0 disc preservation, Phase 1 static & on-device analysis (`© 2004 KENWOOD CORPORATION` `0910`, RAM-resident `LOADING.KWI`, KIWI map/routing/address/POI/RDS-TMC databases), Phase 2 host-side **OSM → KIWI converter, `ALLDATA.KWI` Level 0 patcher & 2005-vs-OSM comparator (`osm2kiwi`, `compare`, `extract`, `patch-alldata`)**, and **Phase 3 first patched `LOADING.KWI` boot on a 4.7 GB single-layer DVD-R (`kwi-inspect patch-test1`, `kiwi-inspect build-test-dvdr`)** are implemented and verified. On-device cold boot of the `3,341,895,680`-byte Test 1 DVD-R displayed `© 2004 SUBAROM CUSTOM CODE` on the `VERSION` screen, confirming no hidden check blocked the patched payload regions once `Program Block` `sum32BE` checksums were updated; see [Phase 3 custom code & hardware survey](docs/phase3-custom-code-and-hardware.md), [Phase 0 disc preservation](docs/phase0-disc-preservation.md), [Phase 1 `LOADING.KWI` analysis](docs/phase1-loading-kwi.md), [Phase 1 hardware observations](docs/phase1-hardware-observations.md), [Phase 1 `MIUT` & memory map](docs/phase1-memory-map-and-miut.md), [Phase 1 graphics & validation](docs/phase1-graphics-and-validation.md), [Phase 1 DVD validation checks](docs/phase1-dvd-validation.md), [Phase 1 KIWI map data](docs/phase1-kiwi-map-data.md), [Phase 1 KIWI routing graph](docs/phase1-kiwi-routing.md), [Phase 1 KIWI address index](docs/phase1-kiwi-address-index.md), [Phase 2 OSM → KIWI converter](docs/phase2-osm-to-kiwi.md), [tools/kwi-inspect](tools/kwi-inspect/), and [tools/kiwi-inspect](tools/kiwi-inspect/). The owner also [confirmed a successful DVD+R DL read](docs/phase1-optical-cd.md#vehicle-test-record) using the unchanged original ISO. Modified maps remain untested on the unit.
 
 See [DVD mastering and regional integration](docs/phase2-dvd-mastering.md) for the verified DVD tree, optional UDF image, regional audit and POI name search.
 
@@ -33,6 +33,7 @@ The [disc rejection trace](docs/phase1-disc-trace.md) links German messages to f
 | Routing Graph (`STDKIR.KWI`) | RPMF blocks (`15,048` entries, 4 levels) with `SF0` nodes, `SF1` edges + `ProhibTurns`, `SF2` `AllDataLinkID` / `RoadClass` speed weighting (`0x0C00`–`0x0800`) / `DirFlags` one-ways / `LengthMeters`, `SF7` 24-bit tile coords; bit-exact round-trip + cross-block Dijkstra routing | [phase1-kiwi-routing.md](docs/phase1-kiwi-routing.md) |
 | Address Index (`IDX/SADSR107.IDX`) | Dynamic `DFSR` pointer tree (`CITY P4` `8,004` records → `SC P2/P4` `2,439` streets in Zürich → `ADDRESS RANGE P4` house numbers, `ZIPN`, and `32`-bit `LinkID`); bit-exact round-trip + offline geocoder + end-to-end address navigation | [phase1-kiwi-address-index.md](docs/phase1-kiwi-address-index.md) |
 | Live OSM → KIWI (`osm2kiwi`, `compare`, `patch-alldata`) | Pure-Go `.osm`/`.osm.gz`/`.osm.pbf` compiler (`ALLDATA` + `STDKIR` + `SADSR`) + safe `extract`/`patch-alldata` (`2.74 GB` copy verified); live Zürich HB extract (`95,850` nodes, `16,168` ways) compiled to `120,224` B `L0_2274_273.bin` with `250` common streets (`98.0%` OSM / `79.4%` 2005 overlap) | [phase2-osm-to-kiwi.md](docs/phase2-osm-to-kiwi.md) |
+| Custom `LOADING.KWI` Boot & Hardware Survey | Patched `LOADING.KWI` booted from 4.7 GB single-layer DVD-R (`© 2004 SUBAROM CUSTOM CODE`, `sum32BE` accepted on hardware via `patch-test1` + `build-test-dvdr`); no direct `ATAPI` caller invokes `0xAD`; `GiOS` VRAM (`0xA3000000..0xA33FFFFF`), `0xAF0F0000` regs, 4 RGB565-layout CLUTs (`0xAF0F8000..0xAF0F9800`), `EVTIMER` 5 ms tick, `SwM` `/dev/tab2/C` | [phase3-custom-code-and-hardware.md](docs/phase3-custom-code-and-hardware.md) |
 
 ## Target platform
 
@@ -90,7 +91,7 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 ### Phase 2: Development environment
 
 - [x] Implement read-only analysis and extraction utilities.
-- [ ] Investigate compatibility with recordable and rewritable DVD media.
+- [x] Investigate compatibility with recordable and rewritable DVD media *(DVD+R DL unchanged ISO read & 4.7 GB single-layer DVD-R patched `LOADING.KWI` cold boot verified on unit; CD-R rejected; DVD+RW untested)*.
 - [ ] Identify the optical drive communication protocol.
 - [ ] Evaluate optical drive emulation and alternative development interfaces.
 - [ ] Assess the feasibility of processor or system emulation on a host computer.
@@ -99,8 +100,8 @@ Compatibility with other Legacy and Outback models is not assumed. Regional hard
 
 ### Phase 3: Custom code execution
 
-- [ ] Establish a minimal, reproducible custom code execution proof of concept.
-- [ ] Display text or a test image on the original screen.
+- [ ] Establish a minimal, reproducible custom code execution proof of concept *(patched `LOADING.KWI` text boot verified via `kwi-inspect patch-test1` + `kiwi-inspect build-test-dvdr`; live MIPSEL hook at `fw+0x0D346FC` pending)*.
+- [x] Display text or a test image on the original screen *(`© 2004 SUBAROM CUSTOM CODE` displayed on live `VERSION` screen from patched `LOADING.KWI`)*.
 - [ ] Investigate touchscreen and physical input interfaces.
 - [ ] Establish access to graphics, memory, timing and file I/O.
 - [ ] Investigate audio output where supported.

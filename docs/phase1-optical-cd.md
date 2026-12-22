@@ -27,6 +27,7 @@ recorded. No manual book type adjustment was reported.
 | Medium and content | Observation |
 | --- | --- |
 | DVD+R DL, unchanged original ISO | Read successfully in the vehicle |
+| DVD-R (4.7 GB single-layer), Test 1 patched `LOADING.KWI` + truncated 3.34 GB dual-format ISO | Booted from cold start; displayed `© 2004 SUBAROM CUSTOM CODE` ([Phase 3](phase3-custom-code-and-hardware.md)) |
 | CD-R, minimal ISO with one map sector | [Wrong-disc message](phase1-disc-trace.md) |
 | Rebuilt UDF-only image | Failed the host-side sector 16 probe |
 | Modified map in a dual-format image | Pending vehicle test |
@@ -58,8 +59,11 @@ instruction patterns in both payloads without executing them.
   and READ DVD STRUCTURE in the
   [Linux optical command definitions](https://github.com/torvalds/linux/blob/master/include/uapi/linux/cdrom.h).
   The value 46 at +0x386C is stored at byte five and is not evidence
-  of a GET CONFIGURATION command. No conclusion about a DVD-only gate
-  in other code or drive firmware follows from these patterns.
+  of a GET CONFIGURATION command. Full static call-graph inspection in
+  [Phase 3](phase3-custom-code-and-hardware.md#2-static-atapi-0xad--reload-path-findings-kn24_fwbin)
+  found no direct caller in `ATAPI` invoking `0xAD`, `0x43`, `0x42`, or `0x25`
+  (the packet builder remains live for other opcodes); no conclusion about
+  drive-internal firmware gating follows from these patterns.
 
 ## Build and verify
 
