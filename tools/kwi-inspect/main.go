@@ -91,6 +91,15 @@ func main() {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
 		}
+	case "patch-doom":
+		if len(os.Args) != 6 {
+			fmt.Fprintln(os.Stderr, "usage: kwi-inspect patch-doom <orig LOADING.KWI> <doom.bin> <DOOM1.WAD> <out LOADING.KWI>")
+			os.Exit(2)
+		}
+		if err := runPatchDoom(data, os.Args[3], os.Args[4], os.Args[5]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
 	default:
 		printUsage()
 		os.Exit(2)
@@ -98,7 +107,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|disc-trace|optical|progblock|patch-test1|patch-test2> <LOADING.KWI> [outArg...]")
+	fmt.Fprintln(os.Stderr, "Usage: kwi-inspect <info|scan|diff|extract|splash|miut|disc-trace|optical|progblock|patch-test1|patch-test2|patch-doom> <LOADING.KWI> [outArg...]")
 }
 
 func printInfo(kwi *KWIFile) {

@@ -210,3 +210,82 @@ go run . build-test-dvdr ..\..\data\SubaROM\subaru-navi.iso ..\..\data\build\LOA
 - Hot-swap test of the original DVD while custom RAM firmware is active, to confirm whether map-plane corruption is purely from omitted DVD files.
 - Tracing `TAB2` touchscreen X/Y coordinate packets (outside `SwM`'s hard-button parser) and on-screen touch controls for DOOM.
 - Audio output driver path (`BEEP` / `TAB2BEEP` / `AudioApp` listed in `fw+0x14CBB40..0x14CBE60`) and exact free heap range inside the 64 MB SDRAM.
+
+---
+
+## Phase 4: Native Playable DOOM Build (`patch-doom`, v2 Hardware-Verified / v3 Ready)
+
+Using the verified `Test 2` execution primitive (`b=03` `KSEG0 0x80400000`, `8-bit indexed CLUT` scanout, `PIOE14` watchdog, and `PIN 999999` soft-reload), a freestanding `doomgeneric` port with embedded Shareware `DOOM1.WAD` v1.9 booted live on hardware in **v2** and has been upgraded to **v3** (read-only active VRAM discovery, partial-viewport flushing, native `CORE1` 12-bit `DOUT0` Ping-Pong DMA sound driver, and multi-channel UART sniffer) under `tools/kwi-inspect/payloads/doom/`.
+
+### Hardware Test Record: v1 & v2
+
+- **v1 (`PIN 666666`):** Executed bare-metal DOOM for 52+ s with zero watchdog reset, confirming `mtc0 $zero, $12` + `PIOE14` feeding. Black screen with ~10 px top strip was caused by `take_over_display_fullscreen()` failing to match `W+0x28`, disabling all 7 real windows, and writing to the wrong buffer (`0x80100000`).
+- **v2 (`LOADING-doom.KWI` SHA-256 `E4964B48E25A8660AAC7780931344689A373824C882DBD5E8E791BE80E41809E`):** **First real hardware DOOM boot verified.**
+  - After DVD spin-up finished, the loader inflated `DOOM1.WAD` (~3.5 s), displayed the 256-color DOOM title screen (`FPS:28`), and ran the full attract demo (`PICKED UP A SHOTGUN`, `ARMOR BONUS`, `SHOTGUN SHELLS`, `A MEDIKIT`, red hurt-flash, `id SOFTWARE` credits) at **14–16 FPS** with zero watchdog reset.
+  - **Root cause of screen wrap:** Output was shifted `320 px` right and `78` rows down (`78 × 416 + 320 = 32,768 B = 0x8000`), showing the active 8-bit CLUT buffer was **`0xA30F8000`** (`32 KB` before hardcoded `0xA3100000`). The PIN dialog and Back button recolored live with DOOM's `PLAYPAL` because they share the same CLUT buffer.
+  - **Root cause of "too early" black screen:** Triggering `PIN 666666` before the DVD stopped spinning booted DOOM cleanly and changed the CLUT palette, but wrote to a non-displayed `GiOS` double-buffer page.
+  - **UART observation:** Channel `U2` (`0xAF043040`) streamed continuously (`24011DFF`, `0101011D`, bottom-right taps `011D01FC` / `01FC011D`), overwriting any other channel in the single-channel v2 telemetry bar.
+
+### Embedded Layout & Memory Map (v3, Identical `0xFF` Regions in `KN24` & `KN26`)
+
+| Region | Firmware Offset | KSEG0 / SDRAM Address | Size / Usage |
+| --- | --- | --- | --- |
+| `DOOM_CODE` (`b=03`) | `fw+0x02B2000..0x0399FFF` | `0x80400000..0x804E7FFF` | `478,832` B (`0x74E70`, **50.4%** of `928 KB` budget) |
+| `.text` | — | `0x80400000..` | `317,540` B (entry, `boot_hooks`, inflate, libc, sound, `doomgeneric`) |
+| `.rodata` | — | (contiguous after `.text`) | Read-only tables & font |
+| `.data` | — | VMA `0x81C80000..` | Copied from FLASH LMA during `launch_doom_baremetal` |
+| `.bss` | — | VMA `0x81D00000..` | Zeroed during `launch_doom_baremetal` |
+| `SWAD` header + `WAD_CHUNK0` | `fw+0x057F000..0x06E5FFF` | `0x806CD000..0x80833FFF` | `52`-byte LE header (`0x44415753`) + `1,470,412` B deflate |
+| `WAD_CHUNK1` | `fw+0x03B8000..0x04EFFFF` | `0x80506000..0x8063DFFF` | `339,347` B deflate (`938,605` B spare) |
+| `WAD_CHUNK2` (unused spare) | `fw+0x0A92000..0x0BBFFFF` | `0x80BE0000..0x80D0CFFF` | `1,232,896` B free |
+| Inflated `DOOM1.WAD` | SDRAM | `0x81800000` | `4,196,020` B (`IWAD`, CRC32 `0x162B696A`) |
+| `MEM_HEAP_BASE` | SDRAM | `0x81F00000..0x82CFFFFF` | `14 MB` coalescing heap (8-byte aligned) |
+| `DMA0_BUF0` / `DMA0_BUF1` | SDRAM (uncached) | `0xA2D00000` / `0xA2D01000` | `512` × `uint16_t` ping-pong buffers (phys `0x02D00000`/`0x02D01000`) |
+| `MEM_BACKBUF` | SDRAM | `0x82E00000` | `416 × 240` (`99,840` B) off-screen 8-bit CLUT framebuffer |
+| Stack (`$sp`) | SDRAM | `0x82FFFFF0` | Dedicated bare-metal stack (IRQs disabled via `mtc0 $zero, $12`) |
+
+### `CORE1` Audio Register Map (`KN24` `IO_ASIC` @ `fw+0x87000` + `B53-0081-00`)
+
+The navigation unit uses no external audio codec: `IC701` (`CORE1`) integrates two 12-bit unsigned PCM DACs (`DOUT0` pin 285/`AF25` → `IC306` → `T305` mute → `IC301`/`IC310` → `AUD OUT L`/`R` on `CN320` pins 18/19; `DOUT1` pin 286/`AG26`).
+
+| Register | Address | Width | Role |
+| --- | --- | --- | --- |
+| `DOUT0` data | `0xAF000480` | 16-bit (`sh`) | 12-bit unsigned PCM `0x0000..0x0FFF`, midscale silence `0x0800` |
+| `DOUT1` data | `0xAF000482` | 16-bit (`sh`) | Secondary 12-bit DAC |
+| Timer 0 period | `0xAF000280` | 16-bit (`sh`) | `87` (`959,160 / 87 = 11,024.83 Hz`, native DOOM rate) |
+| Timer 0 half | `0xAF000290` | 16-bit (`sh`) | `43` |
+| Timer 0 prescaler | `0xAF0002A0` | 8-bit (`sb`) | `0` |
+| DMA Ch0 `buf0` / `zero` | `0xAF080400` / `0xAF080408` | 32-bit | Physical `0x02D00000` / `0` |
+| DMA Ch0 `buf1` / `count` | `0xAF080600` / `0xAF080700` | 32-bit | Physical `0x02D01000` / `512` samples (~46.4 ms) |
+| DMA Ch0 `ctrl/stat` | `0xAF080680` | 32-bit | `0x8580` (16-bit Mem → `DOUT0` ping-pong); bit `0x0800` = active half |
+
+`subarom_i_sound.c` intentionally does **not** touch `PIOC` (`0xAF0000C0`/`0xAF0000C2`), leaving the active OK-beep audio mute state untouched. A 440→660 Hz startup chime is placed in `buf0` and silence (`0x0800`) in `buf1`.
+
+### v3 Upgrades & Independent Offline Verification Summary
+
+- **Read-only window discovery (`doomgeneric_subarom.c`):** Confirmed from `KN24` `fw+0x1655AC` / `fw+0x18DDD8..18DEB4` that `win[0..7]` live at `0xAF0F2000 + i*0x200` (`+0x28` ctrl masks top 5 bits via `sll 5; srl 5`). v3 never disables or overwrites any window, prefers active 8-bit CLUT windows (`(ctrl & 0xC0000000) == 0x80000000`) with stride `0x1A0`, deduplicates non-overlapping buffers (`|a - b| >= 99,840 B`), and falls back safely to single buffer `0xA30F8000` (avoiding overlap into `0xA3100000`).
+- **Partial-viewport flushing:** Flushes only the `320×200` viewport (`64 KB` vs `99.8 KB` full frame) when HUD/telemetry are unchanged; polls `subarom_sound_poll()` & `PIOE14` watchdog every 32 rows.
+- **Multi-channel UART sniffer:** Top bar displays `DOOM F:%2u V:%04X U2:%08X O%X:%08X M:%03X` (separating continuous `U2` traffic from any non-`U2` channel plus 12-bit active channel mask). Loading screen prints `W0..W3` and chosen `V` register values.
+- **Host-native verification (`data/build/doom/host_test.exe`):**
+  - 2-chunk RFC 1951 inflate matched `DOOM1.WAD` bit-exact (`321` progress callbacks).
+  - Live 8-channel DMX SFX mixer verified: `starts=43`, `nonzero_samples=269289`.
+  - Visually inspected updated `host-frame-title.png` and `host-frame-e1m1.png` (new top telemetry bar fits cleanly with room to spare).
+- **Soft-float MIPSEL static audit (`doom.bin` SHA-256 `DFB8BB31BAEFA223310394A00CD34C0AF3F5D29E50B469495F6BC66677D249C8`):**
+  - `478,832` B (`0x74E70`, `50.4%`, exact `__flash_end - 0x80400000 = 0x80474E70 - 0x80400000`).
+  - **`0` COP1/FPU**, **`0` `syscall`**, **`0` `break`**, **`3` `mtc0 $zero, $12`**, **`0` `PIOC` (`0xAF0000C0`/`C2`) references**, **`0` boot header defects**.
+- **Go synthetic unit tests:** `tools/kwi-inspect` (`18/18` PASS) and `tools/kiwi-inspect` (`32/32` PASS).
+- **Patched container & ISO verification:**
+  - `data/build/LOADING-doom.KWI` (`44,550,144` B, SHA-256 `C966F42A3D4D2E0A25B26AE751DF035A2AAAB4595FC9D07BA47C958BBF09AE1C`): **8/8 Program Block headers** and **64/64 flash blocks PASS `sum32BE`**; `disc-trace` verified `KN24 0910` and `"SubaROM DOOM! Karten-DVD einleg"`.
+  - `data/build/subarom-doom-dvdr.iso` (`3,341,895,680` B, `1,631,785` sectors): `LBA 1018` SHA-256 matches `LOADING-doom.KWI` bit-exact; independent .NET `DeflateStream` inflate of both `KN24` (`0x4C000`) and `KN26` (`0x158A000`) `SWAD` chunks matches `DOOM1.WAD` SHA-256 (`1D7D43BE501E67D927E415E0B8F3E29C3BF33075E859721816F652A526CAC771`).
+
+### Vehicle Burn & Test Procedure (v3, Pending Hardware Test)
+
+```bash
+# On macOS 10.5.x with a 4.7 GB DVD-R:
+hdiutil burn -speed 4 -verifyburn ~/Desktop/subarom-doom-dvdr.iso
+```
+
+1. **Cold boot:** Disconnect battery briefly (or trigger `PIN 999999` + ignition cycle), insert the burned DVD-R, and wait for `NOW LOADING` and disc spin-down to finish.
+2. **Confirm hook installation:** `INFO` → `VERSION` should show `0910` / `© 2004 SUBAROM DOOM  PORT ` and `DOOM`.
+3. **Launch DOOM:** Enter `PIN 666666`. Note the `W0..W3` and `V` values on the loading screen, listen for the 440→660 Hz startup chime and DOOM SFX on `DOUT0`, verify centered un-wrapped framing + FPS boost, and tap screen/bezel buttons while recording `U2:<hex> O<ch>:<hex> M:<mask>` in the top bar.
+4. **Instant reload:** On a normal boot, `PIN 999999` triggers an `IC106` watchdog reset (~300 ms) and reloads fresh from DVD. (While inside bare-metal DOOM, cycle ignition or press the front pinhole `RESET` button `S2`.)
